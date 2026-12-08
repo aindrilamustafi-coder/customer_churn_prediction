@@ -1,13 +1,14 @@
+
 import streamlit as st
 import pandas as pd
 import joblib
-
+import matplotlib.pyplot as plt
 
 from features import prepare_features
 
 
 # ==========================================
-# 1. PAGE CONFIGURATION
+# PAGE CONFIGURATION
 # ==========================================
 
 st.set_page_config(
@@ -19,7 +20,7 @@ st.set_page_config(
 
 
 # ==========================================
-# 2. CUSTOM CSS
+# CUSTOM CSS
 # ==========================================
 
 st.markdown("""
@@ -31,70 +32,55 @@ st.markdown("""
 }
 
 [data-testid="stSidebar"] {
-    background-color: #111B2E;
-    border-right: 1px solid #26354A;
-}
-
-.block-container {
-    padding-top: 2rem;
-    padding-bottom: 3rem;
-    max-width: 1250px;
+    background-color: #111827;
 }
 
 h1, h2, h3 {
-    color: #F8FAFC !important;
+    color: #F8FAFC;
 }
 
 p, label {
     color: #CBD5E1;
 }
 
-.main-header {
-    background: linear-gradient(120deg, #142B3D, #123B43);
-    padding: 30px;
-    border-radius: 16px;
-    border: 1px solid #24616A;
-    margin-bottom: 25px;
-}
-
-.main-header h1 {
-    font-size: 34px;
-    margin-bottom: 8px;
-    color: #F0FDFA !important;
-}
-
-.main-header p {
-    color: #A7C7C9;
-    margin-bottom: 0;
-}
-
 div[data-testid="stMetric"] {
-    background-color: #111B2E;
-    border: 1px solid #26354A;
+    background-color: #172337;
+    border: 1px solid #26374D;
     padding: 18px;
     border-radius: 12px;
 }
 
-div[data-testid="stMetricValue"] {
-    color: #5EEAD4;
+div[data-testid="stMetric"] label {
+    color: #94A3B8;
 }
 
-div.stButton > button {
-    background: linear-gradient(90deg, #0F9B8E, #14B8A6);
+div[data-testid="stMetric"] [data-testid="stMetricValue"] {
+    color: #2DD4BF;
+}
+
+.stButton > button {
+    background-color: #0D9488;
     color: white;
     border: none;
-    border-radius: 9px;
-    height: 48px;
+    border-radius: 8px;
+    padding: 10px 20px;
     font-weight: 600;
 }
 
-div.stButton > button:hover {
-    background: #0D9488;
+.stButton > button:hover {
+    background-color: #14B8A6;
     color: white;
 }
 
-.stProgress > div > div > div {
-    background-color: #14B8A6;
+[data-testid="stForm"] {
+    background-color: #111D30;
+    border: 1px solid #26374D;
+    padding: 20px;
+    border-radius: 12px;
+}
+
+hr {
+    border-color: #26374D;
 }
 
 </style>
@@ -102,7 +88,7 @@ div.stButton > button:hover {
 
 
 # ==========================================
-# 3. LOAD MODEL AND DATASET
+# LOAD MODEL AND EVALUATION RESULTS
 # ==========================================
 
 @st.cache_resource
@@ -110,188 +96,166 @@ def load_model():
     return joblib.load("churn_model.pkl")
 
 
+@st.cache_resource
+def load_evaluation():
+    return joblib.load("model_evaluation.pkl")
+
+
+model = load_model()
+
+
+# ==========================================
+# LOAD DATASET FOR ANALYTICS
+# ==========================================
+
 @st.cache_data
 def load_dataset():
 
-    dataset_url = "https://huggingface.co/spaces/Wenny/Telco-Customer-Churn/resolve/main/WA_Fn-UseC_-Telco-Customer-Churn.csv"
-    data = pd.read_csv(dataset_url)
+    dataset_url = (
+        "https://huggingface.co/spaces/Wenny/"
+        "Telco-Customer-Churn/resolve/main/"
+        "WA_Fn-UseC_-Telco-Customer-Churn.csv"
+    )
 
-    # Clean column names
-    data.columns = data.columns.str.strip()
+    try:
+        df = pd.read_csv(dataset_url)
 
-    # Clean churn column
-    if "Churn" in data.columns:
-        data["Churn"] = (
-            data["Churn"]
-            .astype(str)
-            .str.strip()
-            .str.title()
+        df["TotalCharges"] = pd.to_numeric(
+            df["TotalCharges"],
+            errors="coerce"
         )
 
-    # Convert numerical columns
-    for column in [
-        "tenure",
-        "MonthlyCharges",
-        "TotalCharges"
-    ]:
+        df["Churn"] = df["Churn"].replace({
+            "Yes": 1,
+            "No": 0
+        })
 
-        if column in data.columns:
+        df["Churn"] = pd.to_numeric(
+            df["Churn"],
+            errors="coerce"
+        )
 
-            data[column] = pd.to_numeric(
-                data[column],
-                errors="coerce"
-            )
+        df = df.dropna(subset=["Churn"])
 
-    return data
+        return df
 
-# ==========================================
-# 4. SIDEBAR NAVIGATION
-# ==========================================
-
-with st.sidebar:
-
-    st.markdown("## 📊 ChurnIQ")
-
-    st.caption("CUSTOMER ANALYTICS PLATFORM")
-
-    st.divider()
-
-    page = st.radio(
-        "Navigation",
-        [
-            "🏠 Customer Prediction",
-            "📈 Churn Analytics",
-            "💡 Retention Insights"
-        ]
-    )
-
-    st.divider()
-
-    st.markdown("### About the project")
-
-    st.write(
-        "An interactive machine learning application "
-        "that predicts customer churn using telecom "
-        "customer information."
-    )
-
-    st.divider()
-
-    st.caption(
-        "Built with Python, Pandas, Scikit-learn and Streamlit"
-    )
+    except Exception as e:
+        st.error(f"Could not load analytics dataset: {e}")
+        return None
 
 
 # ==========================================
-# 5. MAIN HEADER
+# SIDEBAR NAVIGATION
 # ==========================================
 
-st.markdown("""
-<div class="main-header">
+st.sidebar.title("📊 ChurnIQ")
 
-    <h1>Customer Churn Intelligence</h1>
+st.sidebar.markdown(
+    "### Customer Analytics Platform"
+)
 
-    <p>
-    Predict customer churn, explore customer behaviour
-    and generate data-driven retention recommendations.
-    </p>
+st.sidebar.markdown("---")
 
-</div>
-""", unsafe_allow_html=True)
+page = st.sidebar.radio(
+    "Navigation",
+    [
+        "🏠 Customer Prediction",
+        "📈 Churn Analytics",
+        "📊 Model Evaluation",
+        "💡 Retention Insights"
+    ]
+)
+
+st.sidebar.markdown("---")
+
+st.sidebar.caption(
+    "Customer Churn Prediction System"
+)
 
 
 # ==========================================
-# 6. CUSTOMER PREDICTION PAGE
+# PAGE 1: CUSTOMER PREDICTION
 # ==========================================
 
 if page == "🏠 Customer Prediction":
 
-    st.markdown("## Customer Prediction")
+    st.title("Customer Churn Prediction")
 
     st.write(
-        "Enter the customer's information below to estimate "
-        "their likelihood of leaving the telecom service."
+        "Enter customer details to estimate the probability "
+        "of customer churn."
     )
+
+    st.markdown("---")
 
     with st.form("customer_form"):
 
-        # PERSONAL INFORMATION
+        st.subheader("Personal Information")
 
-        st.markdown("### 01 | Personal Information")
+        col1, col2, col3 = st.columns(3)
 
-        c1, c2, c3, c4 = st.columns(4)
-
-        with c1:
+        with col1:
             gender = st.selectbox(
-                "Gender", ["Male", "Female"]
+                "Gender",
+                ["Male", "Female"]
             )
 
-        with c2:
+        with col2:
             SeniorCitizen = st.selectbox(
-                "Senior Citizen", [0, 1]
+                "Senior Citizen",
+                [0, 1],
+                format_func=lambda x: "Yes" if x == 1 else "No"
             )
 
-        with c3:
+        with col3:
             Partner = st.selectbox(
-                "Has Partner?", ["Yes", "No"]
+                "Partner",
+                ["Yes", "No"]
             )
 
-        with c4:
+        col1, col2 = st.columns(2)
+
+        with col1:
             Dependents = st.selectbox(
-                "Has Dependents?", ["Yes", "No"]
+                "Dependents",
+                ["Yes", "No"]
             )
 
-        st.divider()
-
-        # ACCOUNT INFORMATION
-
-        st.markdown("### 02 | Account Information")
-
-        c1, c2, c3 = st.columns(3)
-
-        with c1:
+        with col2:
             tenure = st.number_input(
-                "Tenure (months)",
+                "Tenure (Months)",
                 min_value=0,
-                max_value=100,
+                max_value=72,
                 value=12
             )
 
-        with c2:
-            Contract = st.selectbox(
-                "Contract",
-                ["Month-to-month", "One year", "Two year"]
-            )
+        st.markdown("---")
 
-        with c3:
-            PaperlessBilling = st.selectbox(
-                "Paperless Billing", ["Yes", "No"]
-            )
+        st.subheader("Services Information")
 
-        st.divider()
+        col1, col2, col3 = st.columns(3)
 
-        # SERVICE INFORMATION
-
-        st.markdown("### 03 | Services Subscribed")
-
-        c1, c2 = st.columns(2)
-
-        with c1:
-
+        with col1:
             PhoneService = st.selectbox(
-                "Phone Service", ["Yes", "No"]
+                "Phone Service",
+                ["Yes", "No"]
             )
 
+        with col2:
             MultipleLines = st.selectbox(
                 "Multiple Lines",
                 ["Yes", "No", "No phone service"]
             )
 
+        with col3:
             InternetService = st.selectbox(
                 "Internet Service",
                 ["DSL", "Fiber optic", "No"]
             )
 
+        col1, col2 = st.columns(2)
+
+        with col1:
             OnlineSecurity = st.selectbox(
                 "Online Security",
                 ["Yes", "No", "No internet service"]
@@ -302,13 +266,12 @@ if page == "🏠 Customer Prediction":
                 ["Yes", "No", "No internet service"]
             )
 
-        with c2:
-
             DeviceProtection = st.selectbox(
                 "Device Protection",
                 ["Yes", "No", "No internet service"]
             )
 
+        with col2:
             TechSupport = st.selectbox(
                 "Tech Support",
                 ["Yes", "No", "No internet service"]
@@ -324,16 +287,28 @@ if page == "🏠 Customer Prediction":
                 ["Yes", "No", "No internet service"]
             )
 
-        st.divider()
+        st.markdown("---")
 
-        # BILLING INFORMATION
+        st.subheader("Billing Information")
 
-        st.markdown("### 04 | Billing Information")
+        col1, col2 = st.columns(2)
 
-        c1, c2, c3 = st.columns(3)
+        with col1:
+            Contract = st.selectbox(
+                "Contract",
+                [
+                    "Month-to-month",
+                    "One year",
+                    "Two year"
+                ]
+            )
 
-        with c1:
+            PaperlessBilling = st.selectbox(
+                "Paperless Billing",
+                ["Yes", "No"]
+            )
 
+        with col2:
             PaymentMethod = st.selectbox(
                 "Payment Method",
                 [
@@ -344,40 +319,36 @@ if page == "🏠 Customer Prediction":
                 ]
             )
 
-        with c2:
+        col1, col2 = st.columns(2)
 
+        with col1:
             MonthlyCharges = st.number_input(
                 "Monthly Charges ($)",
                 min_value=0.0,
-                value=70.0,
-                step=1.0
+                max_value=200.0,
+                value=70.0
             )
 
-        with c3:
-
+        with col2:
             TotalCharges = st.number_input(
                 "Total Charges ($)",
                 min_value=0.0,
-                value=840.0,
-                step=1.0
+                value=840.0
             )
 
-        st.divider()
-
         submitted = st.form_submit_button(
-            "🔍 Predict Customer Churn",
+            "Predict Customer Churn",
             use_container_width=True
         )
 
 
     # ======================================
-    # 7. PREDICTION LOGIC
+    # MAKE PREDICTION
     # ======================================
 
     if submitted:
 
         customer = pd.DataFrame([{
-
             "gender": gender,
             "SeniorCitizen": SeniorCitizen,
             "Partner": Partner,
@@ -397,18 +368,31 @@ if page == "🏠 Customer Prediction":
             "PaymentMethod": PaymentMethod,
             "MonthlyCharges": MonthlyCharges,
             "TotalCharges": TotalCharges
-
         }])
 
-        try:
+        customer_features = prepare_features(customer)
 
-            model = load_model()
+        probability = model.predict_proba(
+            customer_features
+        )[0][1]
 
-            prepared_customer = prepare_features(customer)
+        prediction = model.predict(
+            customer_features
+        )[0]
 
-            probability = model.predict_proba(
-                prepared_customer
-            )[0][1]
+        st.markdown("---")
+
+        st.subheader("Prediction Results")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            st.metric(
+                "Churn Probability",
+                f"{probability * 100:.2f}%"
+            )
+
+        with col2:
 
             if probability < 0.20:
                 risk = "Low"
@@ -419,531 +403,492 @@ if page == "🏠 Customer Prediction":
             else:
                 risk = "High"
 
-            st.divider()
-
-            st.markdown("## Prediction Results")
-
-            st.caption(
-                "Machine learning analysis of the submitted customer profile."
+            st.metric(
+                "Churn Risk",
+                risk
             )
 
-            col1, col2, col3 = st.columns(3)
+        st.progress(float(probability))
 
-            with col1:
-                st.metric(
-                    "Churn Probability",
-                    f"{probability * 100:.2f}%"
-                )
-
-            with col2:
-                st.metric(
-                    "Risk Classification",
-                    risk
-                )
-
-            with col3:
-                st.metric(
-                    "Customer Tenure",
-                    f"{tenure} months"
-                )
-
-            st.markdown("### Churn Probability Indicator")
-
-            st.progress(float(probability))
-
-            st.caption(
-                f"{probability * 100:.2f}% estimated probability "
-                "of churn according to the trained model."
-            )
-
-            if risk == "High":
-
-                st.error(
-                    "HIGH RISK: This customer has a high predicted "
-                    "likelihood of leaving."
-                )
-
-            elif risk == "Medium":
-
-                st.warning(
-                    "MEDIUM RISK: This customer may require "
-                    "additional attention."
-                )
-
-            else:
-
-                st.success(
-                    "LOW RISK: This customer has a relatively "
-                    "low predicted likelihood of leaving."
-                )
-
-            # RETENTION RECOMMENDATIONS
-
-            st.divider()
-
-            st.markdown("## Retention Recommendations")
-
-            tips = []
-
-            if Contract == "Month-to-month":
-                tips.append(
-                    "Offer a discount for switching to a yearly contract."
-                )
-
-            if TechSupport == "No" and InternetService != "No":
-                tips.append(
-                    "Offer a free technical support trial."
-                )
-
-            if PaymentMethod == "Electronic check":
-                tips.append(
-                    "Encourage automatic bank transfer or credit card payments."
-                )
-
-            if tenure < 12:
-                tips.append(
-                    "Provide special offers to improve early customer loyalty."
-                )
-
-            if not tips:
-                tips.append(
-                    "Continue providing good service and monitor satisfaction."
-                )
-
-            for tip in tips:
-                st.markdown(f"- {tip}")
-
-            # CUSTOMER PROFILE
-
-            st.divider()
-
-            st.markdown("## Customer Profile Summary")
-
-            summary1, summary2 = st.columns(2)
-
-            with summary1:
-
-                st.markdown("**Account Details**")
-
-                st.write(f"Contract: {Contract}")
-                st.write(f"Tenure: {tenure} months")
-                st.write(f"Internet Service: {InternetService}")
-
-            with summary2:
-
-                st.markdown("**Billing Details**")
-
-                st.write(f"Monthly Charges: ${MonthlyCharges:.2f}")
-                st.write(f"Total Charges: ${TotalCharges:.2f}")
-                st.write(f"Payment Method: {PaymentMethod}")
-
-            st.divider()
-
-            st.caption(
-                "Predictions are estimates generated by a trained "
-                "machine learning model, not guarantees of actual behaviour."
-            )
-
-        except Exception as e:
-
-            st.error(f"Prediction failed: {e}")
-
-
-# ==========================================
-# 8. CHURN ANALYTICS DASHBOARD
-# ==========================================
-
-elif page == "📈 Churn Analytics":
-
-    st.markdown("## 📈 Customer Churn Analytics")
-
-    st.write(
-        "Explore the customer dataset through interactive "
-        "visualisations and statistical summaries."
-    )
-
-    try:
-
-        df = load_dataset()
-
-        required_columns = [
-            "Churn",
-            "Contract",
-            "MonthlyCharges",
-            "tenure"
-        ]
-
-        missing_columns = [
-            col for col in required_columns
-            if col not in df.columns
-        ]
-
-        if missing_columns:
+        if prediction == 1:
 
             st.error(
-                "Your dataset is missing these required columns: "
-                + ", ".join(missing_columns)
+                "This customer is predicted to churn."
             )
 
         else:
 
-            # Remove rows with missing essential values
-            analytics_df = df.dropna(
-                subset=required_columns
-            ).copy()
-
-            # Only analyse valid churn labels
-            analytics_df = analytics_df[
-                analytics_df["Churn"].isin(["Yes", "No"])
-            ]
-
-            total_customers = len(analytics_df)
-
-            churned_customers = len(
-                analytics_df[
-                    analytics_df["Churn"] == "Yes"
-                ]
+            st.success(
+                "This customer is predicted to stay."
             )
 
-            retained_customers = len(
-                analytics_df[
-                    analytics_df["Churn"] == "No"
-                ]
+        # Retention recommendations
+
+        st.subheader("Recommended Retention Actions")
+
+        recommendations = []
+
+        if Contract == "Month-to-month":
+            recommendations.append(
+                "Offer a long-term contract discount."
             )
 
-            churn_rate = (
-                churned_customers / total_customers * 100
-                if total_customers > 0 else 0
+        if (
+            TechSupport == "No"
+            and InternetService != "No"
+        ):
+            recommendations.append(
+                "Offer a free technical support trial."
             )
 
-            average_charges = analytics_df[
-                "MonthlyCharges"
-            ].mean()
-
-            # ==================================
-            # KEY PERFORMANCE INDICATORS
-            # ==================================
-
-            st.markdown("### Business Overview")
-
-            col1, col2, col3, col4 = st.columns(4)
-
-            col1.metric(
-                "Total Customers",
-                f"{total_customers:,}"
+        if PaymentMethod == "Electronic check":
+            recommendations.append(
+                "Explore easier and more convenient payment options."
             )
 
-            col2.metric(
-                "Churned Customers",
-                f"{churned_customers:,}"
+        if tenure < 12:
+            recommendations.append(
+                "Provide early customer loyalty benefits."
             )
 
-            col3.metric(
-                "Overall Churn Rate",
-                f"{churn_rate:.2f}%"
+        if not recommendations:
+            recommendations.append(
+                "Continue regular customer engagement."
             )
 
-            col4.metric(
-                "Average Monthly Charges",
-                f"${average_charges:.2f}"
-            )
+        for tip in recommendations:
+            st.write("• " + tip)
 
-            st.divider()
 
-            # ==================================
-            # GRAPH 1: CHURN DISTRIBUTION
-            # ==================================
+# ==========================================
+# PAGE 2: CHURN ANALYTICS
+# ==========================================
 
-            st.markdown("### 1. Customer Churn Distribution")
+elif page == "📈 Churn Analytics":
 
-            st.write(
-                "Comparison of customers who stayed with the "
-                "company and customers who left."
-            )
+    st.title("Customer Churn Analytics")
 
-            churn_counts = (
-                analytics_df["Churn"]
-                .value_counts()
-                .reindex(["No", "Yes"], fill_value=0)
-            )
+    st.write(
+        "Explore customer behaviour and identify patterns "
+        "associated with churn."
+    )
 
-            churn_chart = pd.DataFrame({
-                "Number of Customers": churn_counts
+    df = load_dataset()
+
+    if df is not None:
+
+        # KPI METRICS
+
+        total_customers = len(df)
+
+        churned_customers = int(
+            df["Churn"].sum()
+        )
+
+        churn_rate = (
+            churned_customers / total_customers
+        ) * 100
+
+        average_charges = df["MonthlyCharges"].mean()
+
+        col1, col2, col3, col4 = st.columns(4)
+
+        col1.metric(
+            "Total Customers",
+            f"{total_customers:,}"
+        )
+
+        col2.metric(
+            "Churned Customers",
+            f"{churned_customers:,}"
+        )
+
+        col3.metric(
+            "Overall Churn Rate",
+            f"{churn_rate:.2f}%"
+        )
+
+        col4.metric(
+            "Average Monthly Charges",
+            f"${average_charges:.2f}"
+        )
+
+        st.markdown("---")
+
+        # GRAPH 1: CHURN DISTRIBUTION
+
+        st.subheader("1. Customer Churn Distribution")
+
+        churn_distribution = (
+            df["Churn"]
+            .value_counts()
+            .rename(index={
+                0: "Stayed",
+                1: "Churned"
             })
+        )
 
-            st.bar_chart(
-                churn_chart,
-                color="#14B8A6"
-            )
+        st.bar_chart(churn_distribution)
 
-            st.caption(
-                "No = Retained customers | Yes = Churned customers"
-            )
+        st.markdown("---")
 
-            st.divider()
+        # GRAPH 2: CHURN BY CONTRACT
 
-            # ==================================
-            # GRAPH 2: CHURN BY CONTRACT
-            # ==================================
+        st.subheader("2. Churn Rate by Contract")
 
-            st.markdown("### 2. Churn Rate by Contract Type")
+        contract_churn = (
+            df.groupby("Contract")["Churn"]
+            .mean()
+            .mul(100)
+            .sort_values(ascending=False)
+        )
 
-            st.write(
-                "Compare the percentage of customers leaving "
-                "under different contract types."
-            )
+        st.bar_chart(contract_churn)
 
-            contract_churn = pd.crosstab(
-                analytics_df["Contract"],
-                analytics_df["Churn"],
-                normalize="index"
-            ) * 100
+        st.caption(
+            "Percentage of customers who churned in each contract category."
+        )
 
-            if "Yes" in contract_churn.columns:
+        st.markdown("---")
 
-                contract_chart = contract_churn[
-                    ["Yes"]
-                ].rename(
-                    columns={"Yes": "Churn Rate (%)"}
-                )
+        # GRAPH 3: AVERAGE MONTHLY CHARGES
 
-                st.bar_chart(
-                    contract_chart,
-                    color="#F59E0B"
-                )
+        st.subheader(
+            "3. Average Monthly Charges by Churn Status"
+        )
 
-                st.caption(
-                    "A higher percentage indicates a higher churn rate "
-                    "within that contract category."
-                )
+        charges_by_churn = (
+            df.groupby("Churn")["MonthlyCharges"]
+            .mean()
+        )
 
-            st.divider()
+        charges_by_churn.index = [
+            "Stayed" if x == 0 else "Churned"
+            for x in charges_by_churn.index
+        ]
 
-            # ==================================
-            # GRAPH 3: MONTHLY CHARGES
-            # ==================================
+        st.bar_chart(charges_by_churn)
 
-            st.markdown("### 3. Average Monthly Charges by Churn Status")
+        st.markdown("---")
 
-            st.write(
-                "Compare average monthly spending between "
-                "retained and churned customers."
-            )
+        # GRAPH 4: TENURE DISTRIBUTION
 
-            monthly_analysis = (
-                analytics_df
-                .groupby("Churn")["MonthlyCharges"]
-                .mean()
-                .reindex(["No", "Yes"])
-                .dropna()
-            )
+        st.subheader("4. Customer Tenure Distribution")
 
-            monthly_chart = pd.DataFrame({
-                "Average Monthly Charges ($)": monthly_analysis
-            })
-
-            st.bar_chart(
-                monthly_chart,
-                color="#38BDF8"
-            )
-
-            st.divider()
-
-            # ==================================
-            # GRAPH 4: TENURE DISTRIBUTION
-            # ==================================
-
-            st.markdown("### 4. Customer Tenure Distribution")
-
-            st.write(
-                "Understand how long customers remain "
-                "associated with the telecom company."
-            )
-
-            tenure_bins = [
-                0, 12, 24, 36, 48, 60, 72, 120
-            ]
-
-            tenure_labels = [
+        df["Tenure Group"] = pd.cut(
+            df["tenure"],
+            bins=[-1, 12, 24, 36, 48, 60, 72],
+            labels=[
                 "0-12 months",
                 "13-24 months",
                 "25-36 months",
                 "37-48 months",
                 "49-60 months",
-                "61-72 months",
-                "73+ months"
+                "61-72 months"
             ]
+        )
 
-            analytics_df["Tenure Group"] = pd.cut(
-                analytics_df["tenure"],
-                bins=tenure_bins,
-                labels=tenure_labels,
-                include_lowest=True
-            )
+        tenure_churn = pd.crosstab(
+            df["Tenure Group"],
+            df["Churn"],
+            normalize="index"
+        ) * 100
 
-            tenure_counts = (
-                analytics_df["Tenure Group"]
-                .value_counts()
-                .reindex(tenure_labels, fill_value=0)
-            )
+        tenure_churn = tenure_churn.rename(
+            columns={
+                0: "Stayed",
+                1: "Churned"
+            }
+        )
 
-            tenure_chart = pd.DataFrame({
-                "Number of Customers": tenure_counts
-            })
+        st.bar_chart(tenure_churn)
 
-            st.bar_chart(
-                tenure_chart,
-                color="#A78BFA"
-            )
+        st.caption(
+            "Percentage of customers who stayed or churned "
+            "across different tenure groups."
+        )
 
-            st.divider()
 
-            # ==================================
-            # ANALYTICS SUMMARY
-            # ==================================
+# ==========================================
+# PAGE 3: MODEL EVALUATION
+# ==========================================
 
-            st.markdown("### 5. Analytics Summary")
+elif page == "📊 Model Evaluation":
 
-            highest_churn_contract = (
-                contract_churn["Yes"].idxmax()
-                if "Yes" in contract_churn.columns
-                and not contract_churn.empty
-                else "Unavailable"
-            )
+    st.title("Model Evaluation Dashboard")
 
-            highest_churn_rate = (
-                contract_churn["Yes"].max()
-                if "Yes" in contract_churn.columns
-                and not contract_churn.empty
-                else None
-            )
+    st.write(
+        "Evaluate the performance of the trained Logistic "
+        "Regression model on the held-out test dataset."
+    )
 
-            st.write(
-                f"**Total customers analysed:** {total_customers:,}"
-            )
+    try:
 
-            st.write(
-                f"**Customers retained:** {retained_customers:,}"
-            )
+        evaluation = load_evaluation()
 
-            st.write(
-                f"**Customers churned:** {churned_customers:,}"
-            )
+        # ----------------------------------
+        # PERFORMANCE METRICS
+        # ----------------------------------
 
-            if highest_churn_rate is not None:
+        st.subheader("Model Performance Metrics")
 
-                st.write(
-                    f"**Contract category with highest churn:** "
-                    f"{highest_churn_contract} "
-                    f"({highest_churn_rate:.2f}%)"
+        col1, col2, col3, col4, col5 = st.columns(5)
+
+        col1.metric(
+            "Accuracy",
+            f"{evaluation['accuracy']:.2%}"
+        )
+
+        col2.metric(
+            "Precision",
+            f"{evaluation['precision']:.2%}"
+        )
+
+        col3.metric(
+            "Recall",
+            f"{evaluation['recall']:.2%}"
+        )
+
+        col4.metric(
+            "F1 Score",
+            f"{evaluation['f1']:.2%}"
+        )
+
+        col5.metric(
+            "ROC-AUC",
+            f"{evaluation['auc']:.2%}"
+        )
+
+        st.markdown("---")
+
+        # ----------------------------------
+        # CONFUSION MATRIX
+        # ----------------------------------
+
+        st.subheader("Confusion Matrix")
+
+        cm = evaluation["confusion_matrix"]
+
+        fig, ax = plt.subplots(figsize=(6, 4))
+
+        ax.imshow(
+            cm,
+            cmap="Blues"
+        )
+
+        ax.set_title("Customer Churn Confusion Matrix")
+        ax.set_xlabel("Predicted Label")
+        ax.set_ylabel("Actual Label")
+
+        ax.set_xticks([0, 1])
+        ax.set_yticks([0, 1])
+
+        ax.set_xticklabels([
+            "Stayed",
+            "Churned"
+        ])
+
+        ax.set_yticklabels([
+            "Stayed",
+            "Churned"
+        ])
+
+        for i in range(2):
+            for j in range(2):
+
+                ax.text(
+                    j,
+                    i,
+                    str(cm[i, j]),
+                    ha="center",
+                    va="center",
+                    color="black",
+                    fontsize=13
                 )
 
-            st.info(
-                "These charts describe patterns in the historical "
-                "dataset. They do not represent predictions for an "
-                "individual customer."
+        st.pyplot(fig)
+        plt.close(fig)
+
+        st.caption(
+            "Rows represent actual customer outcomes. "
+            "Columns represent model predictions."
+        )
+
+        st.markdown("---")
+
+        # ----------------------------------
+        # CLASSIFICATION REPORT
+        # ----------------------------------
+
+        st.subheader("Classification Report")
+
+        report = pd.DataFrame(
+            evaluation["classification_report"]
+        ).transpose()
+
+        st.dataframe(
+            report.round(3),
+            use_container_width=True
+        )
+
+        st.markdown("---")
+
+        # ----------------------------------
+        # ROC CURVE
+        # ----------------------------------
+
+        st.subheader("ROC Curve")
+
+        fig, ax = plt.subplots(figsize=(6, 4))
+
+        ax.plot(
+            evaluation["fpr"],
+            evaluation["tpr"],
+            label=f"ROC-AUC = {evaluation['auc']:.3f}"
+        )
+
+        ax.plot(
+            [0, 1],
+            [0, 1],
+            linestyle="--",
+            label="Random Classifier"
+        )
+
+        ax.set_xlabel("False Positive Rate")
+        ax.set_ylabel("True Positive Rate")
+
+        ax.set_title(
+            "Receiver Operating Characteristic Curve"
+        )
+
+        ax.legend()
+
+        st.pyplot(fig)
+        plt.close(fig)
+
+        st.markdown("---")
+
+        # ----------------------------------
+        # FEATURE IMPORTANCE
+        # ----------------------------------
+
+        st.subheader("Top 15 Important Features")
+
+        importance = (
+            evaluation["feature_importance"]
+            .head(15)
+            .sort_values(
+                "Importance",
+                ascending=True
             )
+        )
 
-            # Optional raw data preview
+        chart_data = importance.set_index(
+            "Feature"
+        )[["Importance"]]
 
-            with st.expander("View Dataset Preview"):
+        st.bar_chart(chart_data)
 
-                st.dataframe(
-                    analytics_df.head(20),
-                    use_container_width=True
-                )
+        st.caption(
+            "Feature importance is ranked using the absolute "
+            "Logistic Regression coefficients. It describes "
+            "model influence, not causation."
+        )
 
-    except FileNotFoundError as e:
-
-        st.error(str(e))
+        st.markdown("---")
 
         st.info(
-            "Upload customer_churn.csv to your GitHub repository "
-            "in the same directory as app.py."
+            "The evaluation results are calculated using the "
+            "held-out test data from the model training process."
+        )
+
+    except FileNotFoundError:
+
+        st.error(
+            "model_evaluation.pkl was not found. "
+            "Run customer_churn.py again to generate it, "
+            "then upload it to your GitHub repository."
         )
 
     except Exception as e:
 
-        st.error(f"Could not generate analytics: {e}")
+        st.error(
+            f"Could not load model evaluation results: {e}"
+        )
 
 
 # ==========================================
-# 9. RETENTION INSIGHTS PAGE
+# PAGE 4: RETENTION INSIGHTS
 # ==========================================
 
 elif page == "💡 Retention Insights":
 
-    st.markdown("## 💡 Customer Retention Insights")
+    st.title("Customer Retention Insights")
 
     st.write(
-        "Explore common customer churn patterns and "
-        "possible strategies for improving retention."
+        "Business observations and possible actions "
+        "to reduce customer churn."
     )
 
-    st.markdown("### Important Factors to Monitor")
+    st.markdown("---")
 
-    insights = [
-        (
-            "Month-to-month contracts",
-            "Customers on flexible monthly contracts may be more "
-            "likely to leave than customers with longer commitments."
-        ),
-        (
-            "Customer tenure",
-            "New customers may require additional attention "
-            "during their initial months."
-        ),
-        (
-            "Technical support",
-            "Poor support experiences can negatively affect "
-            "customer satisfaction."
-        ),
-        (
-            "Payment methods",
-            "Payment behaviour can reveal useful patterns "
-            "for customer retention analysis."
-        ),
-        (
-            "Monthly charges",
-            "Higher costs may influence customer decisions "
-            "when compared with available alternatives."
-        )
-    ]
+    st.subheader("1. Contract Type")
 
-    for title, description in insights:
+    st.write(
+        "Month-to-month customers are generally more likely "
+        "to churn than customers with longer contracts."
+    )
 
-        with st.expander(title):
+    st.write(
+        "Suggested action: Offer discounts and incentives "
+        "for annual and two-year contracts."
+    )
 
-            st.write(description)
+    st.markdown("---")
 
-    st.divider()
+    st.subheader("2. Customer Tenure")
 
-    st.markdown("### Possible Retention Strategies")
+    st.write(
+        "Customers in their early months may be more vulnerable "
+        "to leaving the service."
+    )
 
-    st.markdown("""
-    - Introduce loyalty rewards for long-term customers.
-    - Offer suitable discounts to customers considering cancellation.
-    - Improve technical support and customer service.
-    - Encourage longer-term contracts through attractive plans.
-    - Monitor new customers during their initial months.
-    - Use churn predictions to identify customers who may need attention.
-    """)
+    st.write(
+        "Suggested action: Introduce onboarding support "
+        "and early loyalty benefits."
+    )
+
+    st.markdown("---")
+
+    st.subheader("3. Technical Support")
+
+    st.write(
+        "Customers without technical support may experience "
+        "more difficulties using the service."
+    )
+
+    st.write(
+        "Suggested action: Offer free support trials "
+        "and proactive assistance."
+    )
+
+    st.markdown("---")
+
+    st.subheader("4. Payment Method")
+
+    st.write(
+        "Payment method can be associated with differences "
+        "in customer churn behaviour."
+    )
+
+    st.write(
+        "Suggested action: Encourage convenient automatic "
+        "payment options."
+    )
+
+    st.markdown("---")
 
     st.caption(
-        "These are general business recommendations, not "
-        "guaranteed outcomes from the machine learning model."
+        "These are general business recommendations based on "
+        "observed patterns, not guaranteed causes of churn."
     )
-
-
-# ==========================================
-# 10. FOOTER
-# ==========================================
-
-st.divider()
-
-st.caption(
-    "ChurnIQ | Customer Churn Prediction and Analytics "
-    "| Machine Learning Project"
-)
-
-
