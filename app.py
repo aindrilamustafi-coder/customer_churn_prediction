@@ -1,9 +1,8 @@
-
 import streamlit as st
 import pandas as pd
 import joblib
 
-from pathlib import Path
+
 from features import prepare_features
 
 
@@ -114,50 +113,37 @@ def load_model():
 @st.cache_data
 def load_dataset():
 
-    possible_files = [
-        "customer_churn.csv",
-        "WA_Fn-UseC_-Telco-Customer-Churn.csv"
-    ]
+    dataset_url = "https://raw.githubusercontent.com/blastchar/telco-customer-churn/master/WA_Fn-UseC_-Telco-Customer-Churn.csv"
 
-    for filename in possible_files:
+    data = pd.read_csv(dataset_url)
 
-        if Path(filename).exists():
+    # Clean column names
+    data.columns = data.columns.str.strip()
 
-            data = pd.read_csv(filename)
+    # Clean churn column
+    if "Churn" in data.columns:
+        data["Churn"] = (
+            data["Churn"]
+            .astype(str)
+            .str.strip()
+            .str.title()
+        )
 
-            # Clean column names
-            data.columns = data.columns.str.strip()
+    # Convert numerical columns
+    for column in [
+        "tenure",
+        "MonthlyCharges",
+        "TotalCharges"
+    ]:
 
-            # Clean churn column
-            if "Churn" in data.columns:
-                data["Churn"] = (
-                    data["Churn"]
-                    .astype(str)
-                    .str.strip()
-                    .str.title()
-                )
+        if column in data.columns:
 
-            # Convert numerical columns
-            for column in [
-                "tenure",
-                "MonthlyCharges",
-                "TotalCharges"
-            ]:
+            data[column] = pd.to_numeric(
+                data[column],
+                errors="coerce"
+            )
 
-                if column in data.columns:
-
-                    data[column] = pd.to_numeric(
-                        data[column],
-                        errors="coerce"
-                    )
-
-            return data
-
-    raise FileNotFoundError(
-        "Dataset not found. Upload customer_churn.csv "
-        "to the same GitHub folder as app.py."
-    )
-
+    return data
 
 # ==========================================
 # 4. SIDEBAR NAVIGATION
@@ -960,3 +946,5 @@ st.caption(
     "ChurnIQ | Customer Churn Prediction and Analytics "
     "| Machine Learning Project"
 )
+
+
