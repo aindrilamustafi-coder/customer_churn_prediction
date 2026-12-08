@@ -399,198 +399,118 @@ y_probability = model.predict_proba(
 
 
 # ==========================================
+
+# ==========================================
 # STEP 11: MODEL EVALUATION
 # ==========================================
 
-accuracy = accuracy_score(
-    y_test, y_pred
-)
+from sklearn.metrics import roc_curve
 
-precision = precision_score(
-    y_test, y_pred,
-    zero_division=0
-)
-
-recall = recall_score(
-    y_test, y_pred,
-    zero_division=0
-)
-
-f1 = f1_score(
-    y_test, y_pred,
-    zero_division=0
-)
-
-auc = roc_auc_score(
-    y_test, y_probability
-)
-
+accuracy = accuracy_score(y_test, y_pred)
+precision = precision_score(y_test, y_pred, zero_division=0)
+recall = recall_score(y_test, y_pred, zero_division=0)
+f1 = f1_score(y_test, y_pred, zero_division=0)
+auc = roc_auc_score(y_test, y_probability)
 
 print("\n========== MODEL PERFORMANCE ==========")
-
 print("Accuracy:", round(accuracy, 4))
-
 print("Precision:", round(precision, 4))
-
 print("Recall:", round(recall, 4))
-
 print("F1 Score:", round(f1, 4))
-
 print("ROC AUC:", round(auc, 4))
 
+# Classification report
+report = classification_report(
+    y_test,
+    y_pred,
+    target_names=["Stayed", "Churned"],
+    zero_division=0,
+    output_dict=True
+)
 
 print("\nClassification Report:")
-
-print(
-    classification_report(
-        y_test,
-        y_pred,
-        target_names=["Stayed", "Churned"],
-        zero_division=0
-    )
-)
+print(classification_report(
+    y_test,
+    y_pred,
+    target_names=["Stayed", "Churned"],
+    zero_division=0
+))
 
 
 # ==========================================
 # STEP 12: CONFUSION MATRIX
 # ==========================================
 
-cm = confusion_matrix(
+cm = confusion_matrix(y_test, y_pred)
+
+print("\nConfusion Matrix:")
+print(cm)
+
+
+# ==========================================
+# STEP 13: ROC CURVE DATA
+# ==========================================
+
+fpr, tpr, thresholds = roc_curve(
     y_test,
-    y_pred
-)
-
-display = ConfusionMatrixDisplay(
-    confusion_matrix=cm,
-    display_labels=["Stayed", "Churned"]
-)
-
-display.plot()
-
-plt.title("Customer Churn Confusion Matrix")
-
-plt.tight_layout()
-
-plt.savefig(
-    "confusion_matrix.png",
-    dpi=300,
-    bbox_inches="tight"
-)
-
-plt.show()
-
-
-# ==========================================
-# STEP 13: BUSINESS INSIGHTS
-# ==========================================
-
-print("\n========== BUSINESS INSIGHTS ==========")
-
-
-# Contract insights
-
-print("\nChurn by Contract:")
-
-print(
-    df.groupby("Contract")["Churn"]
-    .mean()
-    .mul(100)
-    .round(2)
-)
-
-
-# Internet insights
-
-print("\nChurn by Internet Service:")
-
-print(
-    df.groupby("InternetService")["Churn"]
-    .mean()
-    .mul(100)
-    .round(2)
-)
-
-
-# Tenure insights
-
-print("\nAverage Tenure:")
-
-print(
-    df.groupby("Churn")["tenure"]
-    .mean()
-    .round(2)
-)
-
-
-# Payment method insights
-
-print("\nChurn by Payment Method:")
-
-print(
-    df.groupby("PaymentMethod")["Churn"]
-    .mean()
-    .mul(100)
-    .round(2)
+    y_probability
 )
 
 
 # ==========================================
-# STEP 14: RETENTION ACTIONS
+# STEP 14: FEATURE IMPORTANCE
 # ==========================================
 
-def suggest_action(row):
+# Extract feature names after preprocessing
+preprocessor = model.named_steps["preprocessor"]
 
-    tips = []
+feature_names = preprocessor.get_feature_names_out()
 
-    if row["Contract"] == "Month-to-month":
+# Logistic Regression coefficients
+coefficients = model.named_steps["classifier"].coef_[0]
 
-        tips.append(
-            "Offer a long-term contract discount"
-        )
+feature_importance = pd.DataFrame({
+    "Feature": feature_names,
+    "Coefficient": coefficients,
+    "Importance": np.abs(coefficients)
+})
 
-    if (
-        row["TechSupport"] == "No"
-        and row["InternetService"] != "No"
-    ):
+feature_importance = feature_importance.sort_values(
+    by="Importance",
+    ascending=False
+)
 
-        tips.append(
-            "Offer a free technical support trial"
-        )
-
-    if row["PaymentMethod"] == "Electronic check":
-
-        tips.append(
-            "Explore easier payment options"
-        )
-
-    if row["tenure"] < 12:
-
-        tips.append(
-            "Provide early customer loyalty benefits"
-        )
-
-    if not tips:
-
-        tips.append(
-            "Continue regular customer engagement"
-        )
-
-    return tips
-
-
-print("\nExample Retention Recommendations:")
-
-sample = df.head(5)
-
-for _, row in sample.iterrows():
-
-    print(
-        suggest_action(row)
-    )
+print("\nTop 15 Important Features:")
+print(feature_importance.head(15))
 
 
 # ==========================================
-# STEP 15: SAVE TRAINED MODEL
+# STEP 15: SAVE EVALUATION RESULTS
+# ==========================================
+
+evaluation_results = {
+    "accuracy": accuracy,
+    "precision": precision,
+    "recall": recall,
+    "f1": f1,
+    "auc": auc,
+    "confusion_matrix": cm,
+    "classification_report": report,
+    "fpr": fpr,
+    "tpr": tpr,
+    "feature_importance": feature_importance
+}
+
+joblib.dump(
+    evaluation_results,
+    "model_evaluation.pkl"
+)
+
+print("\nEvaluation results saved successfully!")
+
+
+# ==========================================
+# STEP 16: SAVE TRAINED MODEL
 # ==========================================
 
 joblib.dump(
@@ -599,8 +519,9 @@ joblib.dump(
 )
 
 print("\nModel saved successfully!")
-
-print("File created: churn_model.pkl")
+print("Files created:")
+print("1. churn_model.pkl")
+print("2. model_evaluation.pkl")
 
 
 # ==========================================
@@ -608,3 +529,4 @@ print("File created: churn_model.pkl")
 # ==========================================
 
 print("\nCustomer Churn Project Completed!")
+
