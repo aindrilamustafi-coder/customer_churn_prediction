@@ -1,33 +1,34 @@
-
 import streamlit as st
 import pandas as pd
-import pickle
+import joblib
 
 from features import prepare_features
 
+# -----------------------------
+# 1. Page configuration
+# -----------------------------
+
+st.set_page_config(
+    page_title="Customer Churn Predictor",
+    layout="centered"
+)
+
 
 # -----------------------------
-# 1. Load trained ML model
+# 2. Load trained ML model
 # -----------------------------
 
 @st.cache_resource
 def load_model():
-    with open("churn_model.pkl", "rb") as file:
-        return pickle.load(file)
+    return joblib.load("churn_model.pkl")
 
 
 model = load_model()
 
 
 # -----------------------------
-# 2. Website heading
+# 3. Website heading
 # -----------------------------
-
-st.set_page_config(
-    page_title="Customer Churn Predictor",
-    page_icon="📊",
-    layout="centered"
-)
 
 st.title("📊 Customer Churn Prediction")
 st.write(
@@ -39,7 +40,7 @@ st.divider()
 
 
 # -----------------------------
-# 3. Customer information form
+# 4. Customer information form
 # -----------------------------
 
 st.subheader("Enter Customer Details")
@@ -136,7 +137,7 @@ with st.form("customer_form"):
 
 
 # -----------------------------
-# 4. Make prediction
+# 5. Make prediction
 # -----------------------------
 
 if submitted:
@@ -194,7 +195,7 @@ if submitted:
         st.success(f"Low Churn Risk: {risk}")
 
     # -----------------------------
-    # 5. Retention recommendations
+    # 6. Retention recommendations
     # -----------------------------
 
     st.subheader("Recommended Retention Actions")
