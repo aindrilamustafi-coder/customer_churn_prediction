@@ -113,7 +113,7 @@ def load_model():
 @st.cache_data
 def load_dataset():
 
-   dataset_url = "https://huggingface.co/spaces/Wenny/Telco-Customer-Churn/resolve/main/WA_Fn-UseC_-Telco-Customer-Churn.csv"
+    dataset_url = "https://huggingface.co/spaces/Wenny/Telco-Customer-Churn/resolve/main/WA_Fn-UseC_-Telco-Customer-Churn.csv"
     data = pd.read_csv(dataset_url)
 
     # Clean column names
