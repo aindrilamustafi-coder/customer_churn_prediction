@@ -1202,7 +1202,7 @@ elif page == "📊 Model Evaluation":
 
             st.markdown("### 1. Confusion Matrix")
 
-            fig, ax = plt.subplots(figsize=(6, 5))
+            fig, ax = plt.subplots(figsize=(5, 4))
 
             ax.imshow(cm, cmap="Blues")
 
@@ -1225,8 +1225,11 @@ elif page == "📊 Model Evaluation":
                         color="white" if cm[i, j] > threshold else "black"
                     )
 
-            st.pyplot(fig)
+            col1, col2, col3 = st.columns([1, 2, 1])
+            with col2:
+              st.pyplot(fig)
             plt.close(fig)
+            
 
             st.caption(
                 "Rows show actual customers and columns show the "
